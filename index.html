@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>暗記カードアプリ（パスワード版）</title>
+<style>
+:root{--bg:#f6f7fb;--panel:#fff;--line:#d9deea;--text:#1e2430;--muted:#6b7280;--accent:#2563eb;--accent2:#0f766e;--danger:#b91c1c;--warn:#b45309;--shadow:0 8px 24px rgba(15,23,42,.08);--radius:16px}
+*{box-sizing:border-box} body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;background:var(--bg);color:var(--text)}
+header{padding:18px 24px;background:#111827;color:#fff;position:sticky;top:0;z-index:5;box-shadow:0 2px 12px rgba(0,0,0,.15)} header h1{margin:0;font-size:22px} header p{margin:6px 0 0;color:#cfd6e4;font-size:13px}
+.topbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.authbox{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.container{max-width:1400px;margin:20px auto;padding:0 20px 32px}.tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}.tab{border:none;background:#e5e7eb;color:#111827;padding:10px 14px;border-radius:999px;cursor:pointer;font-weight:700}.tab.active{background:var(--accent);color:#fff}
+.view{display:none}.view.active{display:block}.grid{display:grid;grid-template-columns:420px 1fr;gap:18px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}.panel h2{margin:0 0 14px;font-size:18px}
+.row{display:grid;gap:8px;margin-bottom:12px}.row.two{grid-template-columns:1fr 1fr;gap:10px} label{font-size:13px;color:var(--muted);font-weight:700}
+input[type="text"],input[type="email"],input[type="password"],select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--text);font-size:14px} textarea{min-height:100px;resize:vertical}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px} button.action{border:none;background:var(--accent);color:#fff;padding:11px 14px;border-radius:12px;cursor:pointer;font-weight:700} button.secondary{background:#374151}.green{background:var(--accent2)}.warn{background:var(--warn)}.danger{background:var(--danger)} button.light{background:#eef2ff;color:#1e3a8a;border:1px solid #c7d2fe}
+.small{font-size:12px;color:var(--muted)} .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:var(--shadow)} .stat .label{color:var(--muted);font-size:12px;margin-bottom:8px;font-weight:700}.stat .value{font-size:28px;font-weight:800}
+.review-top{display:grid;grid-template-columns:320px 1fr;gap:18px;align-items:start}.card{min-height:280px;border:2px dashed #cbd5e1;border-radius:20px;padding:24px;background:#fff;box-shadow:var(--shadow)} .pill{display:inline-block;padding:5px 10px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:700;margin-right:6px;margin-bottom:6px}
+.card h3{margin:0 0 16px;font-size:16px;color:var(--muted)} .card .main{font-size:28px;line-height:1.5;font-weight:800;white-space:pre-wrap}.card .sub{margin-top:16px;color:var(--muted);white-space:pre-wrap}.answer{margin-top:16px;padding-top:16px;border-top:1px solid var(--line);display:none}.answer.show{display:block}.review-controls,.grade-controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden} th,td{padding:10px 8px;border-bottom:1px solid #e5e7eb;text-align:left;vertical-align:top;font-size:13px} th{background:#f8fafc;font-size:12px;color:#475569}
+.truncate{max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.toolbar>*{flex:1 1 180px}.empty{padding:30px;text-align:center;color:var(--muted);border:2px dashed var(--line);border-radius:16px;background:#fff}.footer-note{margin-top:18px;color:var(--muted);font-size:12px}.badge{display:inline-block;padding:6px 10px;border-radius:999px;font-size:12px;font-weight:700}.ok{background:#ecfdf5;color:#065f46}.ng{background:#fef2f2;color:#991b1b}
+@media (max-width:980px){.grid,.review-top{grid-template-columns:1fr}.stats{grid-template-columns:1fr 2fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="topbar">
+    <div><h1>暗記カードアプリ（メール＋パスワード版）</h1><p>PCで入力し、スマホで同じデータを復習できます。</p></div>
+    <div class="authbox">
+      <input type="email" id="emailInput" placeholder="メールアドレス">
+      <input type="password" id="passwordInput" placeholder="パスワード">
+      <button class="action" id="signupBtn">新規登録</button>
+      <button class="action green" id="loginBtn">ログイン</button>
+      <button class="action secondary" id="logoutBtn">ログアウト</button>
+    </div>
+  </div>
+  <div style="margin-top:10px"><span id="authStatus" class="badge ng">未ログイン</span></div>
+</header>
+
+<div class="container">
+  <div class="tabs">
+    <button class="tab active" data-view="dashboard">ダッシュボード</button>
+    <button class="tab" data-view="editor">カード作成・編集</button>
+    <button class="tab" data-view="review">復習</button>
+    <button class="tab" data-view="manage">一覧・検索</button>
+  </div>
+
+  <section id="dashboard" class="view active">
+    <div class="stats">
+      <div class="stat"><div class="label">総カード数</div><div class="value" id="statTotal">0</div></div>
+      <div class="stat"><div class="label">今日の復習対象</div><div class="value" id="statDue">0</div></div>
+      <div class="stat"><div class="label">未学習</div><div class="value" id="statNew">0</div></div>
+      <div class="stat"><div class="label">苦手</div><div class="value" id="statWeak">0</div></div>
+    </div>
+    <div class="grid">
+      <div class="panel">
+        <h2>今日やること</h2>
+        <div class="btns">
+          <button class="action" id="startDueBtn">今日の復習を開始</button>
+          <button class="action green" id="startWeakBtn">苦手だけ復習</button>
+          <button class="action secondary" id="startNewBtn">新規カードだけ確認</button>
+        </div>
+      </div>
+      <div class="panel"><h2>最近のカード</h2><div id="recentCards"></div></div>
+    </div>
+  </section>
+
+  <section id="editor" class="view">
+    <div class="grid">
+      <div class="panel">
+        <h2 id="editorTitle">カード作成</h2>
+        <div class="row two">
+          <div><label>科目</label><input type="text" id="subject" placeholder="例：財務会計"></div>
+          <div><label>形式</label><select id="type"><option value="定義">定義</option><option value="理由">理由</option><option value="比較">比較</option><option value="計算">計算</option><option value="穴埋め">穴埋め</option><option value="仕訳">仕訳</option><option value="その他">その他</option></select></div>
+        </div>
+        <div class="row"><label>タグ（カンマ区切り）</label><input type="text" id="tags" placeholder="例：棚卸資産,低価法"></div>
+        <div class="row"><label>問題</label><textarea id="front"></textarea></div>
+        <div class="row"><label>答え</label><textarea id="back"></textarea></div>
+        <div class="row"><label>補足メモ</label><textarea id="note"></textarea></div>
+        <input type="hidden" id="editId">
+        <div class="btns"><button class="action" id="saveBtn">保存</button><button class="action light" id="clearBtn">入力クリア</button></div>
+      </div>
+      <div class="panel"><h2>使い方</h2><div class="small">1カード=1論点がおすすめ。問題側は短く、答え側に具体例を書くと定着しやすいです。</div></div>
+    </div>
+  </section>
+
+  <section id="review" class="view">
+    <div class="review-top">
+      <div class="panel">
+        <h2>復習条件</h2>
+        <div class="row"><label>モード</label><select id="reviewMode"><option value="due">今日の復習対象</option><option value="weak">苦手だけ</option><option value="new">未学習だけ</option><option value="all">全カード</option><option value="filtered">条件指定</option></select></div>
+        <div class="row"><label>科目で絞る</label><input type="text" id="reviewSubject"></div>
+        <div class="row"><label>タグで絞る</label><input type="text" id="reviewTag"></div>
+        <div class="btns"><button class="action" id="buildQueueBtn">キュー作成</button></div>
+        <div class="footer-note" id="queueInfo">キュー未作成</div>
+      </div>
+      <div><div class="card"><div id="reviewMeta"></div><h3>問題</h3><div class="main" id="reviewFront">キューを作成してください。</div><div class="sub" id="reviewNote"></div><div class="answer" id="answerBox"><h3>答え</h3><div class="main" style="font-size:22px" id="reviewBack"></div></div><div class="review-controls"><button class="action" id="showAnswerBtn">答えを見る</button><button class="action secondary" id="nextBtn">次へ</button></div><div class="grade-controls" id="gradeButtons" style="display:none"><button class="action danger" data-grade="again">忘れた</button><button class="action warn" data-grade="hard">微妙</button><button class="action secondary" data-grade="good">普通</button><button class="action green" data-grade="easy">良い</button><button class="action light" data-grade="perfect">完璧</button></div></div></div>
+    </div>
+  </section>
+
+  <section id="manage" class="view">
+    <div class="panel">
+      <h2>カード一覧・検索</h2>
+      <div class="toolbar">
+        <input type="text" id="searchText" placeholder="問題・答え・タグ・科目から検索">
+        <input type="text" id="filterSubject" placeholder="科目で絞る">
+        <input type="text" id="filterTag" placeholder="タグで絞る">
+        <select id="sortOrder"><option value="newest">新しい順</option><option value="oldest">古い順</option><option value="due">復習日が近い順</option></select>
+      </div>
+      <div id="manageTableWrap"></div>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./config.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
