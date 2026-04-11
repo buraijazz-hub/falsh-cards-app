@@ -7,6 +7,24 @@ function normalizeCard(raw){return {id:raw.id,user_id:raw.user_id,subject:raw.su
 function getDueCards(){const t=todayStr();return state.cards.filter(c=>!c.due_date||c.due_date<=t);} function getNewCards(){return state.cards.filter(c=>(c.review_count||0)===0);} function getWeakCards(){return state.cards.filter(c=>(c.lapse_count||0)>=1);}
 function switchView(id){document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelector(`.tab[data-view="${id}"]`).classList.add('active');}
 function setAuthStatus(ok,text){const el=document.getElementById('authStatus');el.textContent=text;el.className=`badge ${ok?'ok':'ng'}`;}
+async function ensureLogin(){
+  const { data: { session } } = await state.supabase.auth.getSession();
+
+  if(!session){
+    alert("セッションが切れています。再ログインしてください。");
+    return false;
+  }
+
+  const { data: { user } } = await state.supabase.auth.getUser();
+  state.user = user;
+
+  if(!state.user){
+    alert("ログイン状態を確認できません。再ログインしてください。");
+    return false;
+  }
+
+  return true;
+}
 function clearEditor(){['subject','tags','front','back','note','editId'].forEach(id=>document.getElementById(id).value='');document.getElementById('type').value='定義';document.getElementById('editorTitle').textContent='カード作成';}
 function fillEditor(card){document.getElementById('subject').value=card.subject;document.getElementById('type').value=card.type;document.getElementById('tags').value=joinTags(card.tags);document.getElementById('front').value=card.front;document.getElementById('back').value=card.back;document.getElementById('note').value=card.note;document.getElementById('editId').value=card.id;document.getElementById('editorTitle').textContent='カード編集';switchView('editor');}
 function renderDashboard(){document.getElementById('statTotal').textContent=state.cards.length;document.getElementById('statDue').textContent=getDueCards().length;document.getElementById('statNew').textContent=getNewCards().length;document.getElementById('statWeak').textContent=getWeakCards().length;const recent=[...state.cards].sort((a,b)=>(a.created_at<b.created_at?1:-1)).slice(0,8);const box=document.getElementById('recentCards');if(!recent.length){box.innerHTML='<div class="empty">まだカードがありません。</div>';return;}box.innerHTML=`<table><thead><tr><th>科目</th><th>形式</th><th>問題</th><th>復習日</th></tr></thead><tbody>${recent.map(c=>`<tr><td>${escapeHtml(c.subject)}</td><td>${escapeHtml(c.type)}</td><td class="truncate">${escapeHtml(c.front)}</td><td>${escapeHtml(c.due_date)}</td></tr>`).join('')}</tbody></table>`;}
@@ -16,10 +34,10 @@ function buildReviewQueue(){const mode=document.getElementById('reviewMode').val
 function showAnswer(){if(!state.reviewQueue.length||state.reviewIndex>=state.reviewQueue.length)return;document.getElementById('answerBox').classList.add('show');document.getElementById('gradeButtons').style.display='flex';}
 function nextCard(){if(!state.reviewQueue.length)return;state.reviewIndex+=1;renderReviewCard();}
 async function loadCards(){if(!state.user)return;const {data,error}=await state.supabase.from('cards').select('*').order('created_at',{ascending:false});if(error){alert('カード読込エラー: '+error.message);return;}state.cards=(data||[]).map(normalizeCard);renderAll();}
-async function saveEditor(){if(!state.user){alert('先にログインしてください。');return;}const payload={user_id:state.user.id,subject:document.getElementById('subject').value.trim(),type:document.getElementById('type').value,tags:parseTags(document.getElementById('tags').value),front:document.getElementById('front').value.trim(),back:document.getElementById('back').value.trim(),note:document.getElementById('note').value.trim()};if(!payload.front||!payload.back){alert('問題と答えは必須です。');return;}const id=document.getElementById('editId').value;let error;if(id){({error}=await state.supabase.from('cards').update(payload).eq('id',id));}else{({error}=await state.supabase.from('cards').insert({...payload,due_date:todayStr(),interval_days:0,review_count:0,lapse_count:0}));}if(error){alert('保存エラー: '+error.message);return;}clearEditor();await loadCards();alert('保存しました。');}
-async function applyGrade(grade){if(!state.reviewQueue.length||state.reviewIndex>=state.reviewQueue.length)return;const card=state.reviewQueue[state.reviewIndex];let days=7;if(grade==='again')days=1;if(grade==='hard')days=3;if(grade==='good')days=7;if(grade==='easy')days=14;if(grade==='perfect')days=30;const payload={due_date:addDays(todayStr(),days),interval_days:days,review_count:(card.review_count||0)+1,lapse_count:(card.lapse_count||0)+(grade==='again'?1:0)};const {error}=await state.supabase.from('cards').update(payload).eq('id',card.id);if(error){alert('更新エラー: '+error.message);return;}await loadCards();buildReviewQueue();}
+async function saveEditor(){if(!(await ensureLogin()))return;const payload={user_id:state.user.id,subject:document.getElementById('subject').value.trim(),type:document.getElementById('type').value,tags:parseTags(document.getElementById('tags').value),front:document.getElementById('front').value.trim(),back:document.getElementById('back').value.trim(),note:document.getElementById('note').value.trim()};if(!payload.front||!payload.back){alert('問題と答えは必須です。');return;}const id=document.getElementById('editId').value;let error;if(id){({error}=await state.supabase.from('cards').update(payload).eq('id',id));}else{({error}=await state.supabase.from('cards').insert({...payload,due_date:todayStr(),interval_days:0,review_count:0,lapse_count:0}));}if(error){alert('保存エラー: '+error.message);return;}clearEditor();await loadCards();alert('保存しました。');}
+async function applyGrade(grade){if(!(await ensureLogin()))return;if(!state.reviewQueue.length||state.reviewIndex>=state.reviewQueue.length)return;const card=state.reviewQueue[state.reviewIndex];let days=7;if(grade==='again')days=1;if(grade==='hard')days=3;if(grade==='good')days=7;if(grade==='easy')days=14;if(grade==='perfect')days=30;const payload={due_date:addDays(todayStr(),days),interval_days:days,review_count:(card.review_count||0)+1,lapse_count:(card.lapse_count||0)+(grade==='again'?1:0)};const {error}=await state.supabase.from('cards').update(payload).eq('id',card.id);if(error){alert('更新エラー: '+error.message);return;}await loadCards();buildReviewQueue();}
 window.editCard=function(id){const card=state.cards.find(c=>c.id===id);if(card)fillEditor(card);}
-window.deleteCard=async function(id){if(!confirm('削除しますか？'))return;const {error}=await state.supabase.from('cards').delete().eq('id',id);if(error){alert('削除エラー: '+error.message);return;}await loadCards();}
+window.deleteCard=async function(id){if(!(await ensureLogin()))return;if(!confirm('削除しますか？'))return;const {error}=await state.supabase.from('cards').delete().eq('id',id);if(error){alert('削除エラー: '+error.message);return;}await loadCards();}
 function renderAll(){renderDashboard();buildManageTable();renderReviewCard();}
 async function signup(){const email=document.getElementById('emailInput').value.trim();const password=document.getElementById('passwordInput').value;if(!email||!password){alert('メールアドレスとパスワードを入力してください。');return;}const {error}=await state.supabase.auth.signUp({email,password});if(error){alert('登録エラー: '+error.message);return;}alert('登録しました。Confirm email をOFFにしていれば、そのままログインできます。');}
 async function login(){const email=document.getElementById('emailInput').value.trim();const password=document.getElementById('passwordInput').value;if(!email||!password){alert('メールアドレスとパスワードを入力してください。');return;}const {error}=await state.supabase.auth.signInWithPassword({email,password});if(error){alert('ログインエラー: '+error.message);return;}}
